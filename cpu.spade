@@ -206,11 +206,16 @@ impl CPU {
             Instr::A(op, dst, lhs_reg, rhs_reg) => {
                 let lhs = self.get_reg(lhs_reg);
                 let rhs = self.get_reg(rhs_reg);
+                let lhs_s = lhs.to_int();
+                let rhs_s = rhs.to_int();
                 match op {
                     OpCodeA::ADD => Some((dst, trunc(lhs + rhs))),
                         OpCodeA::SUB => Some((dst, trunc(lhs - rhs))),
-                        OpCodeA::SH => None,
-                        OpCodeA::ASH => None,
+                        OpCodeA::SH => {
+                            let val = if rhs_s > 0 { lhs << rhs } else { lhs >> rhs };
+                            Some((dst, val))
+                        },
+                        OpCodeA::ASH => Some((dst, (lhs_s << rhs_s).to_uint())),
                 }
             },
             Instr::C(op, dst, lhs, rhs, sub_op) => match op {
