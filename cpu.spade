@@ -1,20 +1,24 @@
-enum OpCode {
-    /* Type M */
+use std::undef::undef;
+
+enum OpCodeM {
     NOP,
     LD,
     ST,
+}
 
-    /* Type I */
+enum OpCodeI {
     LDI,
     LDIS,
+}
 
-    /* Type A */
+enum OpCodeA {
     ADD,
     SUB,
     SH,
     ASH,
+}
 
-    /* Type C */
+enum OpCodeC {
     SYS,
     BIT,
     CMOV,
@@ -88,6 +92,43 @@ impl uint<16> {
     }
 }
 
+impl uint<2> {
+    fn to_op_m(self) -> OpCodeM {
+        match (self) {
+            0 => OpCodeM::NOP,
+            1 => OpCodeM::LD,
+            2 => OpCodeM::ST,
+            _ => undef()
+        }
+    }
+
+    fn to_op_i(self) -> OpCodeI {
+        match (self) {
+            0 => OpCodeI::LDI,
+            1 => OpCodeI::LDIS,
+            _ => undef()
+        }
+    }
+
+    fn to_op_a(self) -> OpCodeA {
+        match (self) {
+            0 => OpCodeA::ADD,
+            1 => OpCodeA::SUB,
+            2 => OpCodeA::SH,
+            3 => OpCodeA::ASH,
+        }
+    }
+
+    fn to_op_c(self) -> OpCodeC {
+        match (self) {
+            0 => OpCodeC::SYS,
+            1 => OpCodeC::BIT,
+            1 => OpCodeC::CMOV,
+            _ => undef()
+        }
+    }
+}
+
 struct CPU {
     regs: [uint<16>; 16],
 }
@@ -118,14 +159,36 @@ impl CPU {
 
     fn tick(self) -> Self {
         let instr: uint<16> = 0;
-        let (r, v) = match (instr.to_instr_bits()) {
-            InstrBits::M(bits) => (Reg::R0, trunc(self.regs[0] + 1)),
-            InstrBits::I(bits) => (Reg::R0, trunc(self.regs[0] + 1)),
-            InstrBits::A(bits) => (Reg::R0, trunc(self.regs[0] + 1)),
-            InstrBits::C(bits) => (Reg::R0, trunc(self.regs[0] + 1)),
+        let reg_wr: Option<(Reg, uint<16>)> = match instr.to_instr_bits() {
+            InstrBits::M(InstrMBits(op, dst, src, _)) => match op.to_op_m() {
+                OpCodeM::NOP => None,
+                OpCodeM::LD => None,
+                OpCodeM::ST => None,
+            },
+            InstrBits::I(InstrIBits(op, dst, imm)) => match op.to_op_i() {
+                OpCodeI::LDI => None,
+                OpCodeI::LDIS => None
+            },
+            InstrBits::A(InstrABits(op, dst, src_a, src_b)) => match op.to_op_a() {
+                OpCodeA::ADD => None,
+                OpCodeA::SUB => None,
+                OpCodeA::SH => None,
+                OpCodeA::ASH => None,
+            },
+            InstrBits::C(InstrCBits(op, dst, src_a, src_b, sub_op)) => match op.to_op_c() {
+                OpCodeC::SYS => None,
+                OpCodeC::BIT => None,
+                OpCodeC::CMOV => None,
+            }
         };
 
-        self.set_reg(r, v)
+        let next = self.set_reg(Reg::R0, trunc(self.regs[0] + 1));
+
+        match reg_wr {
+            Some((reg_, val)) => next.set_reg(reg_, val),
+            None => next
+        }
+
     }
 }
 
