@@ -49,6 +49,12 @@ impl Reg {
     }
 }
 
+impl uint<4> {
+    fn to_reg(self) -> Reg {
+        unsafe { std::conv::transmute(self) }
+    }
+}
+
 struct InstrMBits {
     m_op: uint<2>,
     dst: uint<4>,
@@ -166,8 +172,8 @@ impl CPU {
                 OpCodeM::ST => None,
             },
             InstrBits::I(InstrIBits(op, dst, imm)) => match op.to_op_i() {
-                OpCodeI::LDI => None,
-                OpCodeI::LDIS => None
+                OpCodeI::LDI => Some((dst.to_reg(), zext(imm))),
+                OpCodeI::LDIS => Some((dst.to_reg(), sext(imm.to_int()).to_uint()))
             },
             InstrBits::A(InstrABits(op, dst, src_a, src_b)) => match op.to_op_a() {
                 OpCodeA::ADD => None,
