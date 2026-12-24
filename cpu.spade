@@ -241,12 +241,20 @@ impl CPU {
                         OpCodeA::ASH => Some((dst, (lhs_s << rhs_s).to_uint())),
                 }
             },
-            Instr::C(op, dst, lhs, rhs) => match op {
+            Instr::C(op, dst_reg, lhs_reg, rhs_reg) => match op {
                 OpCodeC::SYS(sub_op) => match sub_op {
                     _ => None,
                 },
-                OpCodeC::BIT(sub_op) => match sub_op {
-                    _ => None,
+                OpCodeC::BIT(sub_op) => {
+                    let lhs = self.get_reg(lhs_reg);
+                    let rhs = self.get_reg(rhs_reg);
+                    let val = match sub_op {
+                        OpCodeCCSubOpBit::AND => lhs & rhs,
+                        OpCodeCCSubOpBit::OR => lhs | rhs,
+                        OpCodeCCSubOpBit::NOT => ~lhs,
+                        OpCodeCCSubOpBit::XOR => lhs ^ rhs,
+                    };
+                    Some((dst_reg, val))
                 },
                 OpCodeC::CMOV(sub_op) => match sub_op {
                     _ => None,
