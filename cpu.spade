@@ -55,19 +55,56 @@ impl uint<4> {
     }
 }
 
+impl uint<3> {
+    fn to_reg(self) -> Reg {
+        unsafe { std::conv::transmute(zext::<3, 4>(self)) }
+    }
+}
+
 enum InstrBits {
     /* Memory */
     M{op: uint<2>, dst: uint<4>, src: uint<4>, _: uint<4>},
     /* Immediate */
     I{op: uint<2>, dst: uint<4>, imm: uint<8>},
     /* Arithmetic */
-    A{op: uint<2>, dst: uint<4>, src_a: uint<4>, src_b: uint<4>},
+    A{op: uint<2>, dst: uint<4>, lhs: uint<4>, rhs: uint<4>},
     /* Conditional / Bits */
-    C{op: uint<2>, dst: uint<4>, src_a: uint<3>, src_b: uint<3>, sub_op: uint<2>},
+    C{op: uint<2>, dst: uint<4>, lhs: uint<3>, rhs: uint<3>, sub_op: uint<2>},
+}
+
+enum Imm {
+    Unsigned{val: uint<8>},
+    Signed{val: int<8>},
+}
+
+impl Imm {
+    fn get_word(self) -> uint<16> {
+        match self {
+            Imm::Unsigned(val) => zext(val),
+            Imm::Signed(val) => sext(val).to_uint(),
+        }
+    }
+}
+
+enum InstrCSubOp {
+    NOP /* TODO */
+}
+
+impl uint<2> {
+    fn to_sub_op(self) -> InstrCSubOp {
+        InstrCSubOp::NOP
+    }
+}
+
+enum Instr {
+    M{op: OpCodeM, dst: Reg, src: Reg}, /* Memory */
+    I{op: OpCodeI, dst: Reg, src: Imm}, /* Immediate */
+    A{op: OpCodeA, dst: Reg, lhs: Reg, rhs: Reg}, /* Arithmetic */
+    C{op: OpCodeC, dst: Reg, lhs: Reg, rhs: Reg, sub_op: InstrCSubOp}, /* Conditional / Bits */
 }
 
 impl uint<16> {
-    fn to_instr_bits(self) -> InstrBits {
+    fn unpack(self) -> InstrBits {
         unsafe {
             std::conv::transmute(self)
         }
@@ -111,6 +148,21 @@ impl uint<2> {
     }
 }
 
+impl InstrBits {
+    fn decode(self) -> Instr {
+        match self {
+            InstrBits::M(op, dst, src, _) => Instr::M(op.to_op_m(), dst.to_reg(), src.to_reg()),
+            InstrBits::I(op, dst, imm) => match op.to_op_i() {
+                OpCodeI::LDI => Instr::I(op.to_op_i(), dst.to_reg(), Imm::Unsigned(imm)),
+                OpCodeI::LDIS => Instr::I(op.to_op_i(), dst.to_reg(), Imm::Signed(imm.to_int())),
+            },
+            InstrBits::A(op, dst, lhs, rhs) => Instr::A(op.to_op_a(), dst.to_reg(), lhs.to_reg(), rhs.to_reg()),
+            InstrBits::C(op, dst, lhs, rhs, sub_op) =>
+                Instr::C(op.to_op_c(), dst.to_reg(), lhs.to_reg(), rhs.to_reg(), sub_op.to_sub_op()),
+        }
+    }
+}
+
 struct CPU {
     regs: [uint<16>; 16],
 }
@@ -139,27 +191,29 @@ impl CPU {
         Self(self.regs.set_at(reg_.to_index(), val))
     }
 
-    fn tick(self) -> Self {
-        let instr: uint<16> = 0;
-        let reg_wr: Option<(Reg, uint<16>)> = match instr.to_instr_bits() {
-            InstrBits::M(op, dst, src, _) => match op.to_op_m() {
+    fn get_reg(self, reg_: Reg) -> uint<16> {
+        self.regs[reg_.to_index()]
+    }
+
+    fn execute(self, instr: Instr) -> Self {
+        let set_reg: Option<(Reg, uint<16>)> = match instr {
+            Instr::M(op, dst, src) => match op {
                 OpCodeM::NOP => None,
                 OpCodeM::LD => None,
                 OpCodeM::ST => None,
             },
-            InstrBits::I(op, dst, imm) => match op.to_op_i() {
-                OpCodeI::LDI => Some((dst.to_reg(), zext(imm))),
-                OpCodeI::LDIS => Some((dst.to_reg(), sext(imm.to_int()).to_uint()))
+            Instr::I(op, dst, imm) => Some((dst, imm.get_word())),
+            Instr::A(op, dst, lhs_reg, rhs_reg) => {
+                let lhs = self.get_reg(lhs_reg);
+                let rhs = self.get_reg(rhs_reg);
+                match op {
+                    OpCodeA::ADD => Some((dst, trunc(lhs + rhs))),
+                        OpCodeA::SUB => Some((dst, trunc(lhs - rhs))),
+                        OpCodeA::SH => None,
+                        OpCodeA::ASH => None,
+                }
             },
-            InstrBits::A(op, dst, src_a, src_b) => match op.to_op_a() {
-                OpCodeA::ADD => Some((dst.to_reg(), trunc(self.regs[src_a] +
-                                                          self.regs[src_b]))),
-                OpCodeA::SUB => Some((dst.to_reg(), trunc(self.regs[src_a] -
-                                                          self.regs[src_b]))),
-                OpCodeA::SH => None,
-                OpCodeA::ASH => None,
-            },
-            InstrBits::C(op, dst, src_a, src_b, sub_op) => match op.to_op_c() {
+            Instr::C(op, dst, lhs, rhs, sub_op) => match op {
                 OpCodeC::SYS => None,
                 OpCodeC::BIT => None,
                 OpCodeC::CMOV => None,
@@ -168,11 +222,16 @@ impl CPU {
 
         let next = self.set_reg(Reg::R0, trunc(self.regs[0] + 1));
 
-        match reg_wr {
+        match set_reg {
             Some((reg_, val)) => next.set_reg(reg_, val),
             None => next
         }
+    }
 
+    fn tick(self) -> Self {
+        let instr_word: uint<16> = 0;
+        let instr = instr_word.unpack().decode();
+        self.execute(instr)
     }
 }
 
