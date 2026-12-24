@@ -18,10 +18,43 @@ enum OpCodeA {
     ASH,
 }
 
+enum OpCodeCCSubOpSys {
+    IE,     /* Interrupt enable */
+    ID,     /* Interrupt disable */
+    WFI,    /* Wait for interrupt */
+    SWI,    /* Software interrupt */
+}
+
+enum OpCodeCCSubOpBit {
+    AND,
+    OR,
+    NOT,
+    XOR
+}
+
+enum OpCodeCCSubOpCMov {
+    Z,  /* Zero */
+    NZ, /* Not zero */
+    G,  /* Greater than */
+    L   /* Less than */
+}
+
+impl uint<2> {
+    fn to_op_c_sub_op_sys(self) -> OpCodeCCSubOpSys {
+        unsafe { std::conv::transmute(self) }
+    }
+    fn to_op_c_sub_op_bit(self) -> OpCodeCCSubOpBit {
+        unsafe { std::conv::transmute(self) }
+    }
+    fn to_op_c_sub_op_cmov(self) -> OpCodeCCSubOpCMov {
+        unsafe { std::conv::transmute(self) }
+    }
+}
+
 enum OpCodeC {
-    SYS,
-    BIT,
-    CMOV,
+    SYS{sub_op: OpCodeCCSubOpSys},
+    BIT{sub_op: OpCodeCCSubOpBit},
+    CMOV{sub_op: OpCodeCCSubOpCMov},
 }
 
 enum Reg {
@@ -86,21 +119,11 @@ impl Imm {
     }
 }
 
-enum InstrCSubOp {
-    NOP /* TODO */
-}
-
-impl uint<2> {
-    fn to_sub_op(self) -> InstrCSubOp {
-        InstrCSubOp::NOP
-    }
-}
-
 enum Instr {
     M{op: OpCodeM, dst: Reg, src: Reg}, /* Memory */
     I{op: OpCodeI, dst: Reg, src: Imm}, /* Immediate */
     A{op: OpCodeA, dst: Reg, lhs: Reg, rhs: Reg}, /* Arithmetic */
-    C{op: OpCodeC, dst: Reg, lhs: Reg, rhs: Reg, sub_op: InstrCSubOp}, /* Conditional / Bits */
+    C{op: OpCodeC, dst: Reg, lhs: Reg, rhs: Reg}, /* Conditional / Bits */
 }
 
 impl uint<16> {
@@ -138,11 +161,11 @@ impl uint<2> {
         }
     }
 
-    fn to_op_c(self) -> OpCodeC {
+    fn to_op_c(self, sub_op: uint<2>) -> OpCodeC {
         match (self) {
-            0 => OpCodeC::SYS,
-            1 => OpCodeC::BIT,
-            1 => OpCodeC::CMOV,
+            0 => OpCodeC::SYS(sub_op.to_op_c_sub_op_sys()),
+            1 => OpCodeC::BIT(sub_op.to_op_c_sub_op_bit()),
+            1 => OpCodeC::CMOV(sub_op.to_op_c_sub_op_cmov()),
             _ => undef()
         }
     }
@@ -158,7 +181,7 @@ impl InstrBits {
             },
             InstrBits::A(op, dst, lhs, rhs) => Instr::A(op.to_op_a(), dst.to_reg(), lhs.to_reg(), rhs.to_reg()),
             InstrBits::C(op, dst, lhs, rhs, sub_op) =>
-                Instr::C(op.to_op_c(), dst.to_reg(), lhs.to_reg(), rhs.to_reg(), sub_op.to_sub_op()),
+                Instr::C(op.to_op_c(sub_op), dst.to_reg(), lhs.to_reg(), rhs.to_reg()),
         }
     }
 }
@@ -218,10 +241,16 @@ impl CPU {
                         OpCodeA::ASH => Some((dst, (lhs_s << rhs_s).to_uint())),
                 }
             },
-            Instr::C(op, dst, lhs, rhs, sub_op) => match op {
-                OpCodeC::SYS => None,
-                OpCodeC::BIT => None,
-                OpCodeC::CMOV => None,
+            Instr::C(op, dst, lhs, rhs) => match op {
+                OpCodeC::SYS(sub_op) => match sub_op {
+                    _ => None,
+                },
+                OpCodeC::BIT(sub_op) => match sub_op {
+                    _ => None,
+                },
+                OpCodeC::CMOV(sub_op) => match sub_op {
+                    _ => None,
+                }
             }
         };
 
