@@ -176,8 +176,10 @@ impl CPU {
                 OpCodeI::LDIS => Some((dst.to_reg(), sext(imm.to_int()).to_uint()))
             },
             InstrBits::A(InstrABits(op, dst, src_a, src_b)) => match op.to_op_a() {
-                OpCodeA::ADD => None,
-                OpCodeA::SUB => None,
+                OpCodeA::ADD => Some((dst.to_reg(), trunc(self.regs[src_a] +
+                                                          self.regs[src_b]))),
+                OpCodeA::SUB => Some((dst.to_reg(), trunc(self.regs[src_a] -
+                                                          self.regs[src_b]))),
                 OpCodeA::SH => None,
                 OpCodeA::ASH => None,
             },
