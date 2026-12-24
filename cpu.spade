@@ -55,39 +55,15 @@ impl uint<4> {
     }
 }
 
-struct InstrMBits {
-    m_op: uint<2>,
-    dst: uint<4>,
-    src: uint<4>,
-    _: uint<4>,
-}
-
-struct InstrIBits {
-    i_op: uint<2>,
-    dst: uint<4>,
-    imm: uint<8>,
-}
-
-struct InstrABits {
-    a_op: uint<2>,
-    dst: uint<4>,
-    src_a: uint<4>,
-    src_b: uint<4>
-}
-
-struct InstrCBits {
-    c_op: uint<2>,
-    dst: uint<4>,
-    src_a: uint<3>,
-    src_b: uint<3>,
-    sub_op: uint<2>,
-}
-
 enum InstrBits {
-    M{bits: InstrMBits}, /* Memory */
-    I{bits: InstrIBits}, /* Immediate */
-    A{bits: InstrABits}, /* Arithmetic */
-    C{bits: InstrCBits}, /* Conditional / Bits */
+    /* Memory */
+    M{op: uint<2>, dst: uint<4>, src: uint<4>, _: uint<4>},
+    /* Immediate */
+    I{op: uint<2>, dst: uint<4>, imm: uint<8>},
+    /* Arithmetic */
+    A{op: uint<2>, dst: uint<4>, src_a: uint<4>, src_b: uint<4>},
+    /* Conditional / Bits */
+    C{op: uint<2>, dst: uint<4>, src_a: uint<3>, src_b: uint<3>, sub_op: uint<2>},
 }
 
 impl uint<16> {
@@ -166,16 +142,16 @@ impl CPU {
     fn tick(self) -> Self {
         let instr: uint<16> = 0;
         let reg_wr: Option<(Reg, uint<16>)> = match instr.to_instr_bits() {
-            InstrBits::M(InstrMBits(op, dst, src, _)) => match op.to_op_m() {
+            InstrBits::M(op, dst, src, _) => match op.to_op_m() {
                 OpCodeM::NOP => None,
                 OpCodeM::LD => None,
                 OpCodeM::ST => None,
             },
-            InstrBits::I(InstrIBits(op, dst, imm)) => match op.to_op_i() {
+            InstrBits::I(op, dst, imm) => match op.to_op_i() {
                 OpCodeI::LDI => Some((dst.to_reg(), zext(imm))),
                 OpCodeI::LDIS => Some((dst.to_reg(), sext(imm.to_int()).to_uint()))
             },
-            InstrBits::A(InstrABits(op, dst, src_a, src_b)) => match op.to_op_a() {
+            InstrBits::A(op, dst, src_a, src_b) => match op.to_op_a() {
                 OpCodeA::ADD => Some((dst.to_reg(), trunc(self.regs[src_a] +
                                                           self.regs[src_b]))),
                 OpCodeA::SUB => Some((dst.to_reg(), trunc(self.regs[src_a] -
@@ -183,7 +159,7 @@ impl CPU {
                 OpCodeA::SH => None,
                 OpCodeA::ASH => None,
             },
-            InstrBits::C(InstrCBits(op, dst, src_a, src_b, sub_op)) => match op.to_op_c() {
+            InstrBits::C(op, dst, src_a, src_b, sub_op) => match op.to_op_c() {
                 OpCodeC::SYS => None,
                 OpCodeC::BIT => None,
                 OpCodeC::CMOV => None,
