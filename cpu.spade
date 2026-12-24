@@ -241,13 +241,13 @@ impl CPU {
                         OpCodeA::ASH => Some((dst, (lhs_s << rhs_s).to_uint())),
                 }
             },
-            Instr::C(op, dst_reg, lhs_reg, rhs_reg) => match op {
+            Instr::C(op, dst_reg, src_a_reg, src_b_reg) => match op {
                 OpCodeC::SYS(sub_op) => match sub_op {
                     _ => None,
                 },
                 OpCodeC::BIT(sub_op) => {
-                    let lhs = self.get_reg(lhs_reg);
-                    let rhs = self.get_reg(rhs_reg);
+                    let lhs = self.get_reg(src_a_reg);
+                    let rhs = self.get_reg(src_b_reg);
                     let val = match sub_op {
                         OpCodeCCSubOpBit::AND => lhs & rhs,
                         OpCodeCCSubOpBit::OR => lhs | rhs,
@@ -256,8 +256,16 @@ impl CPU {
                     };
                     Some((dst_reg, val))
                 },
-                OpCodeC::CMOV(sub_op) => match sub_op {
-                    _ => None,
+                OpCodeC::CMOV(sub_op) => {
+                    let src = self.get_reg(src_a_reg);
+                    let pred = self.get_reg(src_b_reg);
+                    let cond = match sub_op {
+                        OpCodeCCSubOpCMov::Z => pred == 0,
+                        OpCodeCCSubOpCMov::NZ => pred != 0,
+                        OpCodeCCSubOpCMov::G => pred.to_int() > 0,
+                        OpCodeCCSubOpCMov::L => pred.to_int() < 0,
+                    };
+                    if cond { Some((dst_reg, src)) } else { None }
                 }
             }
         };
