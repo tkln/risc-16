@@ -268,7 +268,7 @@ impl CPU {
             }
         };
 
-        let next = self.set_reg(Reg::R0, trunc(self.regs[0] + 1));
+        let next = self.set_reg(Reg::R15, trunc(self.get_reg(Reg::R15) + 1));
 
         match set_reg {
             Some((reg_, val)) => next.set_reg(reg_, val),
@@ -277,7 +277,7 @@ impl CPU {
     }
 
     fn tick(self, prog_mem: bus::RD<16, 16>) -> Self {
-        set prog_mem.addr = 0;
+        set prog_mem.addr = self.regs[15];
         let instr_word = prog_mem.data;
         let instr = instr_word.unpack().decode();
         self.execute(instr)
