@@ -67,7 +67,7 @@ impl uint<2> {
         match (self) {
             0 => OpCodeC::SYS(sub_op.to_op_c_sub_op_sys()),
             1 => OpCodeC::BIT(sub_op.to_op_c_sub_op_bit()),
-            1 => OpCodeC::CMOV(sub_op.to_op_c_sub_op_cmov()),
+            2 => OpCodeC::CMOV(sub_op.to_op_c_sub_op_cmov()),
             _ => undef()
         }
     }
