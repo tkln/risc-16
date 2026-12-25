@@ -1,0 +1,10 @@
+entity prog_mem(bus: inv bus::RD<16, 16>) {
+    set bus.data = 0u16;
+}
+
+#[no_mangle(all)]
+entity top(clk: clock, rst_n: bool) {
+    let (cpu_prog_mem_bus, prog_mem_bus): (bus::RD<16, 16>, inv bus::RD<16, 16>) = port();
+    let _ = inst prog_mem(prog_mem_bus);
+    let _ = inst cpu(clk, rst_n, cpu_prog_mem_bus);
+}

@@ -1,0 +1,16 @@
+mod bus {
+    pub struct RD<#uint AddrBits, #uint DataBits> {
+        addr: inv uint<AddrBits>,
+        data: uint<DataBits>,
+    }
+
+    pub struct WR<#uint AddrBits, #uint DataBits> {
+        addr: inv uint<AddrBits>,
+        data: inv uint<DataBits>,
+    }
+
+    pub struct RW<#uint AddrBits, #uint DataBits> {
+        rd: RD<AddrBits, DataBits>,
+        wr: WR<AddrBits, DataBits>,
+    }
+}

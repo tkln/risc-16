@@ -276,16 +276,15 @@ impl CPU {
         }
     }
 
-    fn tick(self) -> Self {
-        let instr_word: uint<16> = 0;
+    fn tick(self, prog_mem: bus::RD<16, 16>) -> Self {
+        set prog_mem.addr = 0;
+        let instr_word = prog_mem.data;
         let instr = instr_word.unpack().decode();
         self.execute(instr)
     }
 }
 
-#[no_mangle(all)]
-entity cpu(clk: clock, rst_n: bool)
-{
+entity cpu(clk: clock, rst_n: bool, instr_mem: bus::RD<16, 16>) {
     reg(clk) cpu: CPU
-        reset(!rst_n: CPU([0; 16])) = cpu.tick();
+        reset(!rst_n: CPU([0; 16])) = cpu.tick(instr_mem);
 }
