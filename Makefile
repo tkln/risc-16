@@ -1,11 +1,23 @@
-%.v: %.spade
-	spade $< -o $@
+SRCS=bus.spade cpu.spade top.spade
+SPADE_OUT=out.v
+VERILATOR_OUT_DIR=obj_dir
+DEFAULT_VCD=sim_top.vcd
 
-.PHONY: verilate
-verilate: cpu.v top.v
-	verilator --binary --trace -j top.v cpu.v --top-module top
-	./obj_dir/Vtop
+default: $(DEFAULT_VCD)
 
-.PHONY: verilate
-gtkwave: verilate
-	gtkwave tb.vcd 2> /dev/null &
+$(SPADE_OUT): $(SRCS)
+	spade $^ -o $@
+
+$(VERILATOR_OUT_DIR)/V%: %.v $(SPADE_OUT)
+	verilator --binary --trace -j $^ --top-module $(basename $<)
+
+%.vcd: $(VERILATOR_OUT_DIR)/V%
+	./$<
+
+.PHONY: gtkwave
+gtkwave: $(DEFAULT_VCD)
+	gtkwave $< 2> /dev/null &
+
+.PHONY: clean
+clean:
+	rm -rf $(VERILATOR_OUT_DIR) sim_top.vcd $(SPADE_OUT)
