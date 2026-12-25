@@ -1,4 +1,4 @@
-SRCS=bus.spade cpu.spade top.spade
+SRCS=bus.spade isa.spade cpu.spade top.spade
 SPADE_OUT=out.v
 VERILATOR_OUT_DIR=obj_dir
 DEFAULT_VCD=sim_top.vcd
