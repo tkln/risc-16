@@ -76,9 +76,17 @@ entity prog_mem(bus: inv bus::RD<16, 16>) {
     set bus.data = instr_bits[trunc(bus.addr)];
 }
 
+entity ram(clk: clock, bus: inv bus::RW<16, 16>) {
+    let (w, r) = inst std::mem::dp_bram::<7, uint<16>, 128>(clk, clk);
+    w.write(trunc(bus.wr.addr), if bus.we { Some(bus.wr.data) } else { None });
+    set bus.rd.data = r.inst(1) read(clk, trunc(bus.rd.addr));
+}
+
 #[no_mangle(all)]
 entity top(clk: clock, rst_n: bool) {
     let (cpu_prog_mem_bus, prog_mem_bus): (bus::RD<16, 16>, inv bus::RD<16, 16>) = port();
+    let (cpu_ram_bus, ram_bus): (bus::RW<16, 16>, inv bus::RW<16, 16>) = port();
     let _ = inst prog_mem(prog_mem_bus);
-    let _ = inst cpu(clk, rst_n, cpu_prog_mem_bus);
+    let _ = inst ram(clk, ram_bus);
+    let _ = inst cpu(clk, rst_n, cpu_prog_mem_bus, cpu_ram_bus);
 }

@@ -2,6 +2,7 @@ SRCS=bus.spade isa.spade cpu.spade top.spade
 SPADE_OUT=out.v
 VERILATOR_OUT_DIR=obj_dir
 DEFAULT_VCD=sim_top.vcd
+VERILATOR_FLAGS=-Wno-WIDTHTRUNC
 
 default: $(DEFAULT_VCD)
 
@@ -9,7 +10,7 @@ $(SPADE_OUT): $(SRCS)
 	spade $^ -o $@
 
 $(VERILATOR_OUT_DIR)/V%: %.v $(SPADE_OUT)
-	verilator --binary --trace -j $^ --top-module $(basename $<)
+	verilator --binary --trace -j $^ --top-module $(basename $<) $(VERILATOR_FLAGS)
 
 %.vcd: $(VERILATOR_OUT_DIR)/V%
 	./$<

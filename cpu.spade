@@ -188,15 +188,19 @@ impl CPU {
         next_self
     }
 
-    fn tick(self, prog_mem: bus::RD<16, 16>) -> Self {
+    fn tick(self, prog_mem: bus::RD<16, 16>, ram: bus::RW<16, 16>) -> Self {
         set prog_mem.addr = self.regs[15];
         let instr_word = prog_mem.data;
         let instr = instr_word.unpack().decode();
+        set ram.rd.addr = 0;
+        set ram.wr.addr = 0;
+        set ram.wr.data = 0;
+        set ram.we = false;
         self.execute(instr)
     }
 }
 
-entity cpu(clk: clock, rst_n: bool, instr_mem: bus::RD<16, 16>) {
+entity cpu(clk: clock, rst_n: bool, prog_mem_bus: bus::RD<16, 16>, ram_bus: bus::RW<16, 16>) {
     reg(clk) cpu: CPU
-        reset(!rst_n: CPU([0; 16])) = cpu.tick(instr_mem);
+        reset(!rst_n: CPU(regs: [0; 16])) = cpu.tick(prog_mem_bus, ram_bus);
 }
