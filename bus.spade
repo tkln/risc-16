@@ -12,5 +12,6 @@ mod bus {
     pub struct RW<#uint AddrBits, #uint DataBits> {
         rd: RD<AddrBits, DataBits>,
         wr: WR<AddrBits, DataBits>,
+        we: inv bool,
     }
 }
