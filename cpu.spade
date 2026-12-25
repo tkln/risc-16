@@ -112,7 +112,9 @@ impl<T, #uint N> [T; N] {
 }
 
 enum ExecOp {
-    Set{dst: Reg, val: uint<16>}
+    Set{dst: Reg, val: uint<16>},
+    Load{dst_reg: Reg, src_addr: uint<16>},
+    Store{dst_addr: uint<16>, src_val: uint<16>}
 }
 
 impl CPU {
@@ -128,8 +130,8 @@ impl CPU {
         let exec_op: Option<ExecOp> = match instr {
             Instr::M(op, dst, src) => match op {
                 OpCodeM::NOP => None,
-                OpCodeM::LD => None,
-                OpCodeM::ST => None,
+                OpCodeM::LD => Some(ExecOp::Load(dst, self.get_reg(src))),
+                OpCodeM::ST => Some(ExecOp::Store(self.get_reg(dst), self.get_reg(src))),
             },
             Instr::I(op, dst, imm) => Some(ExecOp::Set(dst, imm.get_word())),
             Instr::A(op, dst, lhs_reg, rhs_reg) => {
