@@ -1,5 +1,3 @@
-use std::undef::undef;
-
 enum OpCodeM {
     NOP,
     LD,
@@ -96,7 +94,7 @@ impl uint<3> {
 
 enum InstrBits {
     /* Memory */
-    M{op: uint<2>, dst: uint<4>, src: uint<4>, _: uint<4>},
+    M{op: uint<2>, dst: uint<4>, src: uint<4>, padding: uint<4>},
     /* Immediate */
     I{op: uint<2>, dst: uint<4>, imm: uint<8>},
     /* Arithmetic */
@@ -114,7 +112,7 @@ impl Imm {
     fn get_word(self) -> uint<16> {
         match self {
             Imm::Unsigned(val) => zext(val),
-            Imm::Signed(val) => sext(val).to_uint(),
+            Imm::Signed(val) => sext(val).as_uint(),
         }
     }
 }
@@ -177,7 +175,7 @@ impl InstrBits {
             InstrBits::M(op, dst, src, _) => Instr::M(op.to_op_m(), dst.to_reg(), src.to_reg()),
             InstrBits::I(op, dst, imm) => match op.to_op_i() {
                 OpCodeI::LDI => Instr::I(op.to_op_i(), dst.to_reg(), Imm::Unsigned(imm)),
-                OpCodeI::LDIS => Instr::I(op.to_op_i(), dst.to_reg(), Imm::Signed(imm.to_int())),
+                OpCodeI::LDIS => Instr::I(op.to_op_i(), dst.to_reg(), Imm::Signed(imm.as_int())),
             },
             InstrBits::A(op, dst, lhs, rhs) => Instr::A(op.to_op_a(), dst.to_reg(), lhs.to_reg(), rhs.to_reg()),
             InstrBits::C(op, dst, lhs, rhs, sub_op) =>
@@ -204,7 +202,7 @@ fn set_index_r<T, I, #uint N, #uint M>(a: [T; N], idx: I , val: T) -> [T; N] {
 }
 
 impl<T, #uint N> [T; N] {
-    fn set_at(self, idx: uint<{uint_bits_to_fit(N - 1)}>, val: T) -> Self {
+    fn set_at(self, idx: uint<{uint::bits_for(N - 1)}>, val: T) -> Self {
         set_index(self, idx, val)
     }
 }
@@ -229,8 +227,8 @@ impl CPU {
             Instr::A(op, dst, lhs_reg, rhs_reg) => {
                 let lhs = self.get_reg(lhs_reg);
                 let rhs = self.get_reg(rhs_reg);
-                let lhs_s = lhs.to_int();
-                let rhs_s = rhs.to_int();
+                let lhs_s = lhs.as_int();
+                let rhs_s = rhs.as_int();
                 match op {
                     OpCodeA::ADD => Some((dst, trunc(lhs + rhs))),
                         OpCodeA::SUB => Some((dst, trunc(lhs - rhs))),
@@ -238,7 +236,7 @@ impl CPU {
                             let val = if rhs_s > 0 { lhs << rhs } else { lhs >> rhs };
                             Some((dst, val))
                         },
-                        OpCodeA::ASH => Some((dst, (lhs_s << rhs_s).to_uint())),
+                        OpCodeA::ASH => Some((dst, (lhs_s << rhs_s).as_uint())),
                 }
             },
             Instr::C(op, dst_reg, src_a_reg, src_b_reg) => match op {
@@ -262,8 +260,8 @@ impl CPU {
                     let cond = match sub_op {
                         OpCodeCCSubOpCMov::Z => pred == 0,
                         OpCodeCCSubOpCMov::NZ => pred != 0,
-                        OpCodeCCSubOpCMov::G => pred.to_int() > 0,
-                        OpCodeCCSubOpCMov::L => pred.to_int() < 0,
+                        OpCodeCCSubOpCMov::G => pred.as_int() > 0,
+                        OpCodeCCSubOpCMov::L => pred.as_int() < 0,
                     };
                     if cond { Some((dst_reg, src)) } else { None }
                 }
