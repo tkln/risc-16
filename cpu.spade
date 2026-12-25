@@ -111,6 +111,10 @@ impl<T, #uint N> [T; N] {
     }
 }
 
+enum ExecOp {
+    Set{dst: Reg, val: uint<16>}
+}
+
 impl CPU {
     fn set_reg(self, reg_: Reg, val: uint<16>) -> Self {
         Self(self.regs.set_at(reg_.to_index(), val))
@@ -121,26 +125,26 @@ impl CPU {
     }
 
     fn execute(self, instr: Instr) -> Self {
-        let set_reg: Option<(Reg, uint<16>)> = match instr {
+        let exec_op: Option<ExecOp> = match instr {
             Instr::M(op, dst, src) => match op {
                 OpCodeM::NOP => None,
                 OpCodeM::LD => None,
                 OpCodeM::ST => None,
             },
-            Instr::I(op, dst, imm) => Some((dst, imm.get_word())),
+            Instr::I(op, dst, imm) => Some(ExecOp::Set(dst, imm.get_word())),
             Instr::A(op, dst, lhs_reg, rhs_reg) => {
                 let lhs = self.get_reg(lhs_reg);
                 let rhs = self.get_reg(rhs_reg);
                 let lhs_s = lhs.as_int();
                 let rhs_s = rhs.as_int();
                 match op {
-                    OpCodeA::ADD => Some((dst, trunc(lhs + rhs))),
-                        OpCodeA::SUB => Some((dst, trunc(lhs - rhs))),
+                    OpCodeA::ADD => Some(ExecOp::Set(dst, trunc(lhs + rhs))),
+                        OpCodeA::SUB => Some(ExecOp::Set(dst, trunc(lhs - rhs))),
                         OpCodeA::SH => {
                             let val = if rhs_s > 0 { lhs << rhs } else { lhs >> rhs };
-                            Some((dst, val))
+                            Some(ExecOp::Set(dst, val))
                         },
-                        OpCodeA::ASH => Some((dst, (lhs_s << rhs_s).as_uint())),
+                        OpCodeA::ASH => Some(ExecOp::Set(dst, (lhs_s << rhs_s).as_uint())),
                 }
             },
             Instr::C(op, dst_reg, src_a_reg, src_b_reg) => match op {
@@ -156,7 +160,7 @@ impl CPU {
                         OpCodeCCSubOpBit::NOT => ~lhs,
                         OpCodeCCSubOpBit::XOR => lhs ^ rhs,
                     };
-                    Some((dst_reg, val))
+                    Some(ExecOp::Set(dst_reg, val))
                 },
                 OpCodeC::CMOV(sub_op) => {
                     let src = self.get_reg(src_a_reg);
@@ -167,17 +171,19 @@ impl CPU {
                         OpCodeCCSubOpCMov::G => pred.as_int() > 0,
                         OpCodeCCSubOpCMov::L => pred.as_int() < 0,
                     };
-                    if cond { Some((dst_reg, src)) } else { None }
+                    if cond { Some(ExecOp::Set(dst_reg, src)) } else { None }
                 }
             }
         };
 
-        let next = self.set_reg(Reg::R15, trunc(self.get_reg(Reg::R15) + 1));
+        let next_self = self.set_reg(Reg::R15, trunc(self.get_reg(Reg::R15) + 1));
+        let next_self = if let Some(ExecOp::Set(dst, val)) = exec_op {
+            next_self.set_reg(dst, val)
+        } else {
+            next_self
+        };
 
-        match set_reg {
-            Some((reg_, val)) => next.set_reg(reg_, val),
-            None => next
-        }
+        next_self
     }
 
     fn tick(self, prog_mem: bus::RD<16, 16>) -> Self {
