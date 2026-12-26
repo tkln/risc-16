@@ -1,0 +1,20 @@
+fn set_index<T, I, #uint N>(a: [T; N], idx: I , val: T) -> [T; N] {
+    set_index_r::<_, _, _, 0>(a, idx, val)
+}
+
+fn set_index_r<T, I, #uint N, #uint M>(a: [T; N], idx: I , val: T) -> [T; N] {
+    gen if N == 0 {
+        []
+    } else {
+        let x = if M == idx { val } else { a[0] };
+        [x].concat(set_index_r::<_, _, _, {M + 1}>(a[1..N], idx, val))
+    }
+}
+
+impl<T, #uint N> [T; N] {
+    fn set_at(self, idx: uint<{uint::bits_for(N - 1)}>, val: T) -> Self {
+        set_index(self, idx, val)
+    }
+}
+
+
