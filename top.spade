@@ -63,12 +63,14 @@ fn ldi(reg_: Reg, imm: uint<8>) -> Instr { Instr::I(OpCodeI::LDI, reg_, Imm::Uns
 fn ldis(reg_: Reg, imm: int<8>) -> Instr { Instr::I(OpCodeI::LDI, reg_, Imm::Signed(imm)) }
 fn nop() -> Instr { Instr::M(OpCodeM::NOP, Reg::R0, Reg::R0) }
 fn ld(dst_reg: Reg, src_addr: Reg) -> Instr { Instr::M(OpCodeM::LD, dst_reg, src_addr) }
+fn st(dst_addr: Reg, src_val: Reg) -> Instr { Instr::M(OpCodeM::ST, dst_addr, src_val) }
 fn jmp(ptr: Reg) -> Instr { Instr::C(OpCodeC::CMOV(OpCodeCCSubOpCMov::Z), Reg::R15, ptr,  Reg::R0) }
 
 entity prog_mem(bus: inv bus::RD<16, 16>) {
     let instrs: [Instr; _] = [
         ldi(Reg::R1, 3),
         ldi(Reg::R2, 4),
+        st(Reg::R0, Reg::R2),
         add(Reg::R2, Reg::R1, Reg::R2),
         ldi(Reg::R4, 8),
         ld(Reg::R4, Reg::R0),

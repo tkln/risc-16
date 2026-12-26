@@ -209,7 +209,11 @@ impl CPU {
         let next_self = next_self.set_load_req(load_req);
 
         set ram.rd.addr = load_addr;
-        set (ram.we, ram.wr.addr, ram.wr.data) = (false, 0, 0);
+        set (ram.we, ram.wr.addr, ram.wr.data) = if let Some(ExecOp::Store(dst_addr, src_val)) = exec_op {
+            (true, dst_addr, src_val)
+        } else {
+            (false, 0, 0)
+        };
 
         next_self
     }
