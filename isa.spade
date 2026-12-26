@@ -93,3 +93,153 @@ enum Instr {
     A{op: OpCodeA, dst: Reg, lhs: Reg, rhs: Reg}, /* Arithmetic */
     C{op: OpCodeC, dst: Reg, lhs: Reg, rhs: Reg}, /* Conditional / Bits */
 }
+
+impl uint<2> {
+    fn to_op_c_sub_op_sys(self) -> OpCodeCCSubOpSys {
+        unsafe { std::conv::transmute(self) }
+    }
+    fn to_op_c_sub_op_bit(self) -> OpCodeCCSubOpBit {
+        unsafe { std::conv::transmute(self) }
+    }
+    fn to_op_c_sub_op_cmov(self) -> OpCodeCCSubOpCMov {
+        unsafe { std::conv::transmute(self) }
+    }
+}
+
+impl Reg {
+    fn to_index(self) -> uint<4> {
+        unsafe { std::conv::transmute(self) }
+    }
+}
+
+impl uint<4> {
+    fn to_reg(self) -> Reg {
+        unsafe { std::conv::transmute(self) }
+    }
+}
+
+impl uint<3> {
+    fn to_reg(self) -> Reg {
+        unsafe { std::conv::transmute(zext::<3, 4>(self)) }
+    }
+}
+
+impl uint<16> {
+    fn unpack(self) -> InstrBits {
+        unsafe {
+            std::conv::transmute(self)
+        }
+    }
+}
+
+impl uint<2> {
+    fn to_op_m(self) -> OpCodeM {
+        match (self) {
+            0 => OpCodeM::NOP,
+            1 => OpCodeM::LD,
+            2 => OpCodeM::ST,
+            _ => undef()
+        }
+    }
+
+    fn to_op_i(self) -> OpCodeI {
+        match (self) {
+            0 => OpCodeI::LDI,
+            1 => OpCodeI::LDIS,
+            _ => undef()
+        }
+    }
+
+    fn to_op_a(self) -> OpCodeA {
+        match (self) {
+            0 => OpCodeA::ADD,
+            1 => OpCodeA::SUB,
+            2 => OpCodeA::SH,
+            3 => OpCodeA::ASH,
+        }
+    }
+
+    fn to_op_c(self, sub_op: uint<2>) -> OpCodeC {
+        match (self) {
+            0 => OpCodeC::SYS(sub_op.to_op_c_sub_op_sys()),
+            1 => OpCodeC::BIT(sub_op.to_op_c_sub_op_bit()),
+            2 => OpCodeC::CMOV(sub_op.to_op_c_sub_op_cmov()),
+            _ => undef()
+        }
+    }
+}
+
+impl InstrBits {
+    fn decode(self) -> Instr {
+        match self {
+            InstrBits::M(op, dst, src, _) => Instr::M(op.to_op_m(), dst.to_reg(), src.to_reg()),
+            InstrBits::I(op, dst, imm) => match op.to_op_i() {
+                OpCodeI::LDI => Instr::I(op.to_op_i(), dst.to_reg(), Imm::Unsigned(imm)),
+                OpCodeI::LDIS => Instr::I(op.to_op_i(), dst.to_reg(), Imm::Signed(imm.as_int())),
+            },
+            InstrBits::A(op, dst, lhs, rhs) => Instr::A(op.to_op_a(), dst.to_reg(), lhs.to_reg(), rhs.to_reg()),
+            InstrBits::C(op, dst, lhs, rhs, sub_op) =>
+                Instr::C(op.to_op_c(sub_op), dst.to_reg(), lhs.to_reg(), rhs.to_reg()),
+        }
+    }
+}
+
+impl OpCodeM {
+    fn to_bits(self) -> uint<2> {
+        unsafe { std::conv::transmute(self) }
+    }
+}
+
+impl OpCodeI {
+    fn to_bits(self) -> uint<2> {
+        zext::<1, 2>(unsafe { std::conv::transmute(self) })
+    }
+}
+
+impl OpCodeA {
+    fn to_bits(self) -> uint<2> {
+        unsafe { std::conv::transmute(self) }
+    }
+}
+
+impl OpCodeC {
+    fn to_bits(self) -> (uint<2>, uint<2>) {
+        let bits: uint<4> = unsafe { std::conv::transmute(self) };
+        (trunc(bits >> 2), trunc(bits & 0b11))
+    }
+}
+
+impl Reg {
+    fn to_bits(self) -> uint<4> {
+        unsafe { std::conv::transmute(self) }
+    }
+}
+
+impl Imm {
+    fn to_bits(self) -> uint<8> {
+        match self {
+            Imm::Unsigned(val) => val,
+            Imm::Signed(val) => val.as_uint(),
+        }
+    }
+}
+
+impl Instr {
+    fn encode(self) -> InstrBits {
+        match self {
+            Instr::M(op, dst, src) => InstrBits::M(op.to_bits(), dst.to_bits(), src.to_bits(), 0b0),
+            Instr::I(op, dst, src) => InstrBits::I(op.to_bits(), dst.to_bits(), src.to_bits()),
+            Instr::A(op, dst, lhs, rhs) => InstrBits::A(op.to_bits(), dst.to_bits(),
+                                                        lhs.to_bits(), rhs.to_bits()),
+            Instr::C(op, dst, lhs, rhs) => InstrBits::C(op.to_bits().0, dst.to_bits(),
+                                                        trunc(lhs.to_bits()), trunc(rhs.to_bits()),
+                                                        op.to_bits().1),
+        }
+    }
+}
+
+impl InstrBits {
+    fn pack(self) -> uint<16> {
+        unsafe { std::conv::transmute(self) }
+    }
+}
