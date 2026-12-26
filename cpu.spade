@@ -18,21 +18,27 @@ impl CPU {
         Self(regs: self.regs, load_req: req)
     }
 
-    fn get_reg(self, reg_: Reg) -> uint<16> {
-        self.regs[reg_.to_index()]
-    }
-
     fn execute(self, instr: Instr, ram: bus::RW<16, 16>) -> Self {
+        let ram_rd_data = &ram.rd.data;
+
+        let get_reg = fn |reg_| {
+            let val = self.regs[reg_.to_index()];
+            match self.load_req {
+                Some(load_reg) => if load_reg == reg_ { *ram_rd_data } else { val },
+                None => val
+            }
+        };
+
         let exec_op: Option<ExecOp> = match instr {
             Instr::M(op, dst, src) => match op {
                 OpCodeM::NOP => None,
-                OpCodeM::LD => Some(ExecOp::Load(dst, self.get_reg(src))),
-                OpCodeM::ST => Some(ExecOp::Store(self.get_reg(dst), self.get_reg(src))),
+                OpCodeM::LD => Some(ExecOp::Load(dst, get_reg.call((src,)))),
+                OpCodeM::ST => Some(ExecOp::Store(get_reg.call((dst,)), get_reg.call((src,)))),
             },
             Instr::I(op, dst, imm) => Some(ExecOp::Set(dst, imm.get_word())),
             Instr::A(op, dst, lhs_reg, rhs_reg) => {
-                let lhs = self.get_reg(lhs_reg);
-                let rhs = self.get_reg(rhs_reg);
+                let lhs = get_reg.call((lhs_reg,));
+                let rhs = get_reg.call((rhs_reg,));
                 let lhs_s = lhs.as_int();
                 let rhs_s = rhs.as_int();
                 match op {
@@ -50,8 +56,8 @@ impl CPU {
                     _ => None,
                 },
                 OpCodeC::BIT(sub_op) => {
-                    let lhs = self.get_reg(src_a_reg);
-                    let rhs = self.get_reg(src_b_reg);
+                    let lhs = get_reg.call((src_a_reg,));
+                    let rhs = get_reg.call((src_b_reg,));
                     let val = match sub_op {
                         OpCodeCCSubOpBit::AND => lhs & rhs,
                         OpCodeCCSubOpBit::OR => lhs | rhs,
@@ -61,8 +67,8 @@ impl CPU {
                     Some(ExecOp::Set(dst_reg, val))
                 },
                 OpCodeC::CMOV(sub_op) => {
-                    let src = self.get_reg(src_a_reg);
-                    let pred = self.get_reg(src_b_reg);
+                    let src = get_reg.call((src_a_reg,));
+                    let pred = get_reg.call((src_b_reg,));
                     let cond = match sub_op {
                         OpCodeCCSubOpCMov::Z => pred == 0,
                         OpCodeCCSubOpCMov::NZ => pred != 0,
@@ -74,7 +80,7 @@ impl CPU {
             }
         };
 
-        let next_self = self.set_reg(Reg::R15, trunc(self.get_reg(Reg::R15) + 1));
+        let next_self = self.set_reg(Reg::R15, trunc(get_reg.call((Reg::R15,)) + 1));
         let next_self = if let Some(ExecOp::Set(dst, val)) = exec_op {
             next_self.set_reg(dst, val)
         } else {
