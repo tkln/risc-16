@@ -62,13 +62,16 @@ fn add(dst: Reg, lhs: Reg, rhs: Reg) -> Instr { Instr::A(OpCodeA::ADD, dst, lhs,
 fn ldi(reg_: Reg, imm: uint<8>) -> Instr { Instr::I(OpCodeI::LDI, reg_, Imm::Unsigned(imm)) }
 fn ldis(reg_: Reg, imm: int<8>) -> Instr { Instr::I(OpCodeI::LDI, reg_, Imm::Signed(imm)) }
 fn nop() -> Instr { Instr::M(OpCodeM::NOP, Reg::R0, Reg::R0) }
+fn ld(dst_reg: Reg, src_addr: Reg) -> Instr { Instr::M(OpCodeM::LD, dst_reg, src_addr) }
 fn jmp(ptr: Reg) -> Instr { Instr::C(OpCodeC::CMOV(OpCodeCCSubOpCMov::Z), Reg::R15, ptr,  Reg::R0) }
 
 entity prog_mem(bus: inv bus::RD<16, 16>) {
-    let instrs: [Instr; 5] = [
+    let instrs: [Instr; _] = [
         ldi(Reg::R1, 3),
         ldi(Reg::R2, 4),
         add(Reg::R2, Reg::R1, Reg::R2),
+        ldi(Reg::R4, 8),
+        ld(Reg::R4, Reg::R0),
         ldi(Reg::R3, 2),
         jmp(Reg::R3),
     ];

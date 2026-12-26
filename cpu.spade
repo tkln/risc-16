@@ -90,6 +90,7 @@ impl InstrBits {
 
 struct CPU {
     regs: [uint<16>; 16],
+    load_req: Option<Reg>,
 }
 
 fn set_index<T, I, #uint N>(a: [T; N], idx: I , val: T) -> [T; N] {
@@ -119,14 +120,18 @@ enum ExecOp {
 
 impl CPU {
     fn set_reg(self, reg_: Reg, val: uint<16>) -> Self {
-        Self(self.regs.set_at(reg_.to_index(), val))
+        Self(regs: self.regs.set_at(reg_.to_index(), val), load_req: self.load_req)
+    }
+
+    fn set_load_req(self, req: Option<Reg>) -> Self {
+        Self(regs: self.regs, load_req: req)
     }
 
     fn get_reg(self, reg_: Reg) -> uint<16> {
         self.regs[reg_.to_index()]
     }
 
-    fn execute(self, instr: Instr) -> Self {
+    fn execute(self, instr: Instr, ram: bus::RW<16, 16>) -> Self {
         let exec_op: Option<ExecOp> = match instr {
             Instr::M(op, dst, src) => match op {
                 OpCodeM::NOP => None,
@@ -185,6 +190,27 @@ impl CPU {
             next_self
         };
 
+        let (load_addr, load_req) = if let Some(ExecOp::Load(dst_reg, addr)) = exec_op {
+            (addr, Some(dst_reg))
+        } else {
+            (0, None)
+        };
+
+        /*
+         * This effectively mean tri-port register file: PC inc, loads, and
+         * register ops can change values on the same cycle.
+         */
+        let next_self = if let Some(dst_reg) = self.load_req {
+            next_self.set_reg(dst_reg, ram.rd.data)
+        } else {
+            next_self
+        };
+
+        let next_self = next_self.set_load_req(load_req);
+
+        set ram.rd.addr = load_addr;
+        set (ram.we, ram.wr.addr, ram.wr.data) = (false, 0, 0);
+
         next_self
     }
 
@@ -192,11 +218,7 @@ impl CPU {
         set prog_mem.addr = self.regs[15];
         let instr_word = prog_mem.data;
         let instr = instr_word.unpack().decode();
-        set ram.rd.addr = 0;
-        set ram.wr.addr = 0;
-        set ram.wr.data = 0;
-        set ram.we = false;
-        self.execute(instr)
+        self.execute(instr, ram)
     }
 }
 
