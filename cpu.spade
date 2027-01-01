@@ -1,5 +1,19 @@
-struct CPU {
+struct RegisterFile {
     regs: [uint<16>; 16],
+}
+
+impl RegisterFile {
+    fn set_val(self, reg_: Reg, val: uint<16>) -> Self {
+        RegisterFile(self.regs.set_at(reg_.to_index(), val))
+    }
+
+    fn get_val(self, reg_: Reg) -> uint<16> {
+        self.regs[reg_.to_index()]
+    }
+}
+
+struct CPU {
+    regs: RegisterFile,
     load_req: Option<Reg>,
     branch_bubble: bool,
 }
@@ -14,8 +28,9 @@ impl CPU {
     fn execute(self, instr: Instr, ram: bus::RW<16, 16>) -> Self {
         let ram_rd_data = &ram.rd.data;
 
+        /* RAM load bypass */
         let get_reg = fn |reg_| {
-            let val = self.regs[reg_.to_index()];
+            let val = self.regs.get_val(reg_);
             match self.load_req {
                 Some(load_reg) => if load_reg == reg_ { *ram_rd_data } else { val },
                 None => val
@@ -99,7 +114,7 @@ impl CPU {
 
         /* Increment program counter */
         let regs = if !is_branch {
-            self.regs.set_at(PC.to_index(), (self.regs[PC.to_index()] + 1).trunc())
+            self.regs.set_val(PC, (self.regs.get_val(PC) + 1).trunc())
         } else {
             self.regs
         };
@@ -110,7 +125,7 @@ impl CPU {
          * May override program counter increment to make a jump.
          */
         let regs = if let Some(load_reg) = self.load_req {
-            regs.set_at(load_reg.to_index(), ram.rd.data)
+            regs.set_val(load_reg, ram.rd.data)
         } else {
             regs
         };
@@ -123,7 +138,7 @@ impl CPU {
          * program order.
          */
         let regs = if let Some(ExecOp::Set(reg_, val)) = exec_op {
-            regs.set_at(reg_.to_index(), val)
+            regs.set_val(reg_, val)
         } else {
             regs
         };
@@ -136,7 +151,7 @@ impl CPU {
     }
 
     fn tick(self, prog_mem: bus::RD<16, 16>, ram: bus::RW<16, 16>) -> Self {
-        set prog_mem.addr = self.regs[15];
+        set prog_mem.addr = self.regs.get_val(PC);
 
         let instr = if self.branch_bubble {
             Instr::M(OpCodeM::NOP, Reg::R0, Reg::R0)
@@ -153,11 +168,11 @@ impl CPU {
 entity cpu(clk: clock, rst_n: bool, prog_mem_bus: bus::RD<16, 16>, ram_bus: bus::RW<16, 16>) {
     reg(clk) cpu: CPU
         reset(!rst_n: CPU(
-                regs: [0; 16],
+                regs: RegisterFile([0; 16]),
                 load_req: None,
                 branch_bubble: false)) =
         cpu.tick(prog_mem_bus, ram_bus);
     /* For debug */
-    let [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13, r14, r15] = cpu.regs;
-    let pc = cpu.regs[15];
+    let [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13, r14, r15] = cpu.regs.regs;
+    let pc = cpu.regs.regs[PC.to_index()];
 }
