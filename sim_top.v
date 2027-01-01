@@ -11,7 +11,7 @@ module sim_top;
         $dumpvars(0, top);
         #1 rst_n = 0;
         #1 rst_n = 1;
-        #10 $finish;
+        #16 $finish;
     end
 
     always #0.5 clk = !clk;

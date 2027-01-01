@@ -6,7 +6,7 @@ fn ld(dst_reg: Reg, src_addr: Reg) -> Instr { Instr::M(OpCodeM::LD, dst_reg, src
 fn st(dst_addr: Reg, src_val: Reg) -> Instr { Instr::M(OpCodeM::ST, dst_addr, src_val) }
 fn jmp(ptr: Reg) -> Instr { Instr::C(OpCodeC::CMOV(OpCodeCCSubOpCMov::Z), Reg::R15, ptr,  Reg::R0) }
 
-entity prog_mem(bus: inv bus::RD<16, 16>) {
+entity prog_mem(clk: clock, rst_n: bool, bus: inv bus::RD<16, 16>) {
     let instrs: [Instr; _] = [
         ldi(Reg::R1, 3),
         ldi(Reg::R2, 4),
@@ -16,9 +16,12 @@ entity prog_mem(bus: inv bus::RD<16, 16>) {
         ld(Reg::R4, Reg::R0),
         ldi(Reg::R3, 2),
         jmp(Reg::R3),
+        ldi(Reg::R8, 0xff),
     ];
-    let instr_bits = instrs.map(fn |instr| { instr.encode().pack() });
-    set bus.data = instr_bits[trunc(bus.addr)];
+    let instr_words: [uint<16>; _] = instrs.map(fn |instr| instr.encode().pack());
+
+    reg(clk) data: uint<16> = instr_words[bus.addr.trunc()];
+    set bus.data = data;
 }
 
 entity ram(clk: clock, bus: inv bus::RW<16, 16>) {
@@ -31,7 +34,7 @@ entity ram(clk: clock, bus: inv bus::RW<16, 16>) {
 entity top(clk: clock, rst_n: bool) {
     let (cpu_prog_mem_bus, prog_mem_bus): (bus::RD<16, 16>, inv bus::RD<16, 16>) = port();
     let (cpu_ram_bus, ram_bus): (bus::RW<16, 16>, inv bus::RW<16, 16>) = port();
-    let _ = inst prog_mem(prog_mem_bus);
+    let _ = inst prog_mem(clk, rst_n, prog_mem_bus);
     let _ = inst ram(clk, ram_bus);
     let _ = inst cpu(clk, rst_n, cpu_prog_mem_bus, cpu_ram_bus);
 }

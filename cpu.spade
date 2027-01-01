@@ -1,6 +1,7 @@
 struct CPU {
     regs: [uint<16>; 16],
     load_req: Option<Reg>,
+    branch_bubble: bool,
 }
 
 enum ExecOp {
@@ -10,14 +11,6 @@ enum ExecOp {
 }
 
 impl CPU {
-    fn set_reg(self, reg_: Reg, val: uint<16>) -> Self {
-        Self(regs: self.regs.set_at(reg_.to_index(), val), load_req: self.load_req)
-    }
-
-    fn set_load_req(self, req: Option<Reg>) -> Self {
-        Self(regs: self.regs, load_req: req)
-    }
-
     fn execute(self, instr: Instr, ram: bus::RW<16, 16>) -> Self {
         let ram_rd_data = &ram.rd.data;
 
@@ -80,30 +73,11 @@ impl CPU {
             }
         };
 
-        let next_self = self.set_reg(Reg::R15, trunc(get_reg.call((Reg::R15,)) + 1));
-        let next_self = if let Some(ExecOp::Set(dst, val)) = exec_op {
-            next_self.set_reg(dst, val)
-        } else {
-            next_self
-        };
-
         let (load_addr, load_req) = if let Some(ExecOp::Load(dst_reg, addr)) = exec_op {
             (addr, Some(dst_reg))
         } else {
             (0, None)
         };
-
-        /*
-         * This effectively mean tri-port register file: PC inc, loads, and
-         * register ops can change values on the same cycle.
-         */
-        let next_self = if let Some(dst_reg) = self.load_req {
-            next_self.set_reg(dst_reg, ram.rd.data)
-        } else {
-            next_self
-        };
-
-        let next_self = next_self.set_load_req(load_req);
 
         set ram.rd.addr = load_addr;
         set (ram.we, ram.wr.addr, ram.wr.data) = if let Some(ExecOp::Store(dst_addr, src_val)) = exec_op {
@@ -112,20 +86,77 @@ impl CPU {
             (false, 0, 0)
         };
 
-        next_self
+        let is_branch = if let (Some(load_reg), Some(ExecOp::Set(set_reg, _))) = (self.load_req, exec_op) {
+            load_reg == PC || set_reg == PC
+        } else {
+            false
+        };
+
+
+        /*
+         * Register state update in priority order frow lowest to highest
+         */
+
+        /* Increment program counter */
+        let regs = if !is_branch {
+            self.regs.set_at(PC.to_index(), (self.regs[PC.to_index()] + 1).trunc())
+        } else {
+            self.regs
+        };
+
+        /*
+         * RAM load result
+         *
+         * May override program counter increment to make a jump.
+         */
+        let regs = if let Some(load_reg) = self.load_req {
+            regs.set_at(load_reg.to_index(), ram.rd.data)
+        } else {
+            regs
+        };
+
+        /*
+         * Direct instruction result
+         *
+         * May override program counter increment to make a jump.
+         * May override preceding RAM load to keep architectural effects in
+         * program order.
+         */
+        let regs = if let Some(ExecOp::Set(reg_, val)) = exec_op {
+            regs.set_at(reg_.to_index(), val)
+        } else {
+            regs
+        };
+
+        Self(
+            regs: regs,
+            load_req: load_req,
+            branch_bubble: is_branch,
+        )
     }
 
     fn tick(self, prog_mem: bus::RD<16, 16>, ram: bus::RW<16, 16>) -> Self {
         set prog_mem.addr = self.regs[15];
-        let instr_word = prog_mem.data;
-        let instr = instr_word.unpack().decode();
+
+        let instr = if self.branch_bubble {
+            Instr::M(OpCodeM::NOP, Reg::R0, Reg::R0)
+        } else {
+            let instr_word = prog_mem.data;
+            let instr = instr_word.unpack().decode();
+            instr
+        };
+
         self.execute(instr, ram)
     }
 }
 
 entity cpu(clk: clock, rst_n: bool, prog_mem_bus: bus::RD<16, 16>, ram_bus: bus::RW<16, 16>) {
     reg(clk) cpu: CPU
-        reset(!rst_n: CPU(regs: [0; 16], load_req: None)) = cpu.tick(prog_mem_bus, ram_bus);
+        reset(!rst_n: CPU(
+                regs: [0; 16],
+                load_req: None,
+                branch_bubble: false)) =
+        cpu.tick(prog_mem_bus, ram_bus);
     /* For debug */
     let [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13, r14, r15] = cpu.regs;
     let pc = cpu.regs[15];
